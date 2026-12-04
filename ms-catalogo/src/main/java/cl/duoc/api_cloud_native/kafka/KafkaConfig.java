@@ -101,9 +101,14 @@ public class KafkaConfig implements KafkaListenerConfigurer {
         handler.addNotRetryableExceptions(DatosInvalidosException.class);
         handler.setRetryListeners((registro, ex, intento) -> {
             contexto(registro);
-            RegistroKafka.resultado("REINTENTO_" + intento);
-            log.warn("[REINTENTO] intento={} topico={} particion={} offset={} motivo={}",
-                    intento, registro.topic(), registro.partition(), registro.offset(), raiz(ex).getMessage());
+            String[] campoMotivo = campoYMotivo(ex);
+            boolean reintentable = "-".equals(campoMotivo[0]);   // dato invalido = no reintentable
+            RegistroKafka.resultado("INTENTO_FALLIDO_" + intento);
+            RegistroKafka.rechazo(campoMotivo[0], campoMotivo[1]);
+            log.warn("[INTENTO FALLIDO] intento={} topico={} particion={} offset={} {} motivo={}",
+                    intento, registro.topic(), registro.partition(), registro.offset(),
+                    reintentable ? "(se reintentara en 1 s, maximo 3 intentos)" : "(dato invalido: no se reintenta)",
+                    campoMotivo[1]);
             RegistroKafka.limpiar();
         });
         return handler;
