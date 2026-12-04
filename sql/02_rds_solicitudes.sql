@@ -1,45 +1,47 @@
--- =====================================================================
---  RDS SOLICITUDES  (OTRA instancia RDS; ejecutar desde la EC2 B:
---  mysql -h <endpoint-rds-solicitudes> -u admin -p)
--- =====================================================================
-CREATE DATABASE IF NOT EXISTS mesatech_solicitudes
+-- =========================================================
+-- RDS Solicitudes (mesatech-rds-solicitudes) - base solicitudes_db
+-- Ejecutar desde la EC2 B conectado como admin:
+--   mysql -h <ENDPOINT_RDS_SOLICITUDES> -u admin -p < 02_rds_solicitudes.sql
+-- =========================================================
+CREATE DATABASE IF NOT EXISTS solicitudes_db
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE solicitudes_db;
 
-CREATE USER IF NOT EXISTS 'solicitudes_app'@'%' IDENTIFIED BY 'CAMBIAR_password_solicitudes';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
-  ON mesatech_solicitudes.* TO 'solicitudes_app'@'%';
+-- Copia local de categorias recibidas por RabbitMQ (duenio: microservicio Solicitudes)
+-- categoria_id es el id ORIGINAL de Catalogo (no autogenerado): relaciona copia y origen.
+CREATE TABLE IF NOT EXISTS categoria_local (
+  categoria_id    BIGINT       NOT NULL,
+  nombre          VARCHAR(100) NOT NULL,
+  event_id        VARCHAR(36)  NOT NULL,          -- eventId del mensaje que la creo
+  fecha_evento    DATETIME(6)  NOT NULL,          -- fechaEvento del mensaje
+  fecha_recepcion DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (categoria_id)
+) ENGINE=InnoDB;
+
+-- Solicitudes de soporte (continuidad EP1) + referencia a la categoria local
+CREATE TABLE IF NOT EXISTS solicitudes (
+  id                  BIGINT       NOT NULL AUTO_INCREMENT,
+  titulo              VARCHAR(255) NOT NULL,
+  descripcion         TEXT,
+  categoria_id        BIGINT       NULL,
+  categoria           VARCHAR(100) NULL,          -- nombre (se mantiene por compatibilidad con EP1)
+  prioridad           VARCHAR(50)  NULL,
+  usuario_solicitante VARCHAR(255) NULL,
+  estado              VARCHAR(20)  NOT NULL DEFAULT 'CREADA',
+  fecha_creacion      DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  CONSTRAINT fk_solicitud_categoria_local
+    FOREIGN KEY (categoria_id) REFERENCES categoria_local (categoria_id)
+) ENGINE=InnoDB;
+
+-- Usuario de aplicacion: solo DML sobre su propia base
+-- Reemplazar CAMBIAR_PASSWORD antes de ejecutar. No subir este archivo con la password real.
+CREATE USER IF NOT EXISTS 'solicitudes_app'@'%' IDENTIFIED BY 'CAMBIAR_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON solicitudes_db.* TO 'solicitudes_app'@'%';
 FLUSH PRIVILEGES;
 
-USE mesatech_solicitudes;
-
--- Copia local de categorías recibidas por RabbitMQ.
--- categoria_id = id ORIGINAL en RDS Catálogo (referencia de origen, única).
-CREATE TABLE IF NOT EXISTS categoria_copia (
-  id               BIGINT        NOT NULL AUTO_INCREMENT,
-  categoria_id     BIGINT        NOT NULL,
-  nombre           VARCHAR(100)  NOT NULL,
-  event_id         VARCHAR(36)   NOT NULL,
-  fecha_evento     DATETIME(6)   NULL,
-  fecha_recepcion  DATETIME(6)   NOT NULL,
-  PRIMARY KEY (id),
-  CONSTRAINT uk_categoria_copia_origen UNIQUE (categoria_id)
-) ENGINE=InnoDB;
-
--- Solicitudes de soporte (continuidad EP1) asociadas a la copia local.
-CREATE TABLE IF NOT EXISTS solicitudes (
-  id                   BIGINT        NOT NULL AUTO_INCREMENT,
-  titulo               VARCHAR(150)  NOT NULL,
-  descripcion          TEXT          NULL,
-  categoria_id         BIGINT        NOT NULL,
-  categoria_nombre     VARCHAR(100)  NOT NULL,
-  prioridad            VARCHAR(30)   NULL,
-  usuario_solicitante  VARCHAR(150)  NULL,
-  estado               VARCHAR(20)   NOT NULL,
-  fecha_creacion       DATETIME(6)   NOT NULL,
-  PRIMARY KEY (id),
-  KEY idx_solicitudes_categoria (categoria_id)
-) ENGINE=InnoDB;
-
--- Consultas de evidencia
--- SELECT id, categoria_id, nombre, event_id, fecha_recepcion FROM categoria_copia ORDER BY id DESC;
--- SELECT id, titulo, categoria_id, categoria_nombre, estado FROM solicitudes ORDER BY id DESC;
+-- Verificacion
+SHOW TABLES;
+DESCRIBE categoria_local;
+DESCRIBE solicitudes;
+SHOW GRANTS FOR 'solicitudes_app'@'%';

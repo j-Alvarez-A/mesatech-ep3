@@ -1,6 +1,8 @@
 package cl.duoc.api_cloud_native.controller;
 
 import cl.duoc.api_cloud_native.Repository.ItemCatalogoRepository;
+import cl.duoc.api_cloud_native.Repository.RevisionPrioridadRepository;
+import cl.duoc.api_cloud_native.dto.RenombrarPrioridadRequest;
 import cl.duoc.api_cloud_native.dto.CategoriaCreadaEvent;
 import cl.duoc.api_cloud_native.dto.ItemCatalogoRequest;
 import cl.duoc.api_cloud_native.entity.ItemCatalogo;
@@ -14,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -29,10 +32,13 @@ public class CatalogoController {
 
     private final ItemCatalogoRepository catalogoRepository;
     private final CatalogoService catalogoService;
+    private final RevisionPrioridadRepository revisionRepository;
 
-    public CatalogoController(ItemCatalogoRepository catalogoRepository, CatalogoService catalogoService) {
+    public CatalogoController(ItemCatalogoRepository catalogoRepository, CatalogoService catalogoService,
+                              RevisionPrioridadRepository revisionRepository) {
         this.catalogoRepository = catalogoRepository;
         this.catalogoService = catalogoService;
+        this.revisionRepository = revisionRepository;
     }
 
     @GetMapping
@@ -84,6 +90,36 @@ public class CatalogoController {
         }
     }
 
+    /**
+     * EP3: renombrar una prioridad (PUT /v1/catalogo/{id}/nombre  body {"nombre": "..."}).
+     * 200 -> guardado en RDS y evento confirmado por Kafka
+     * 502 -> guardado en RDS, pero Kafka no confirmo el evento
+     * 400 / 404 / 409 -> no se modifica nada
+     */
+    @PutMapping("/{id}/nombre")
+    public ResponseEntity<Map<String, Object>> renombrarPrioridad(@PathVariable Long id,
+                                                                  @Valid @RequestBody RenombrarPrioridadRequest request) {
+        CatalogoService.Resultado r = catalogoService.renombrarPrioridad(id, request.nombre());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("prioridadId", id);
+        body.put("nombreAnterior", r.evento().nombreAnterior());
+        body.put("nombreNuevo", r.evento().nombreNuevo());
+        body.put("eventId", r.evento().eventId());
+        body.put("publicado", r.publicado());
+        if (!r.publicado()) {
+            body.put("error", "El nombre se guardo en RDS Catalogo, pero Kafka no confirmo el evento");
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(body);
+        }
+        body.put("mensaje", "Prioridad renombrada; el evento se proceso de forma asincrona");
+        return ResponseEntity.ok(body);
+    }
+
+    /** EP3: evidencia de la regla (GET /v1/catalogo/{id}/revisiones) */
+    @GetMapping("/{id}/revisiones")
+    public Object revisiones(@PathVariable Long id) {
+        return revisionRepository.findByPrioridadIdOrderByIdAsc(id);
+    }
+
     @GetMapping("/v2/catalogo")
     public ResponseEntity<?> obtenerCatalogoV2() {
         // Version 2: Retorna el catalogo extendido con metadatos de auditoria
@@ -108,5 +144,11 @@ public class CatalogoController {
     public ResponseEntity<Map<String, Object>> duplicado(DataIntegrityViolationException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "Ya existe un item con ese nombre y tipo"));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> estado(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(Map.of("error", ex.getReason() == null ? "Error" : ex.getReason()));
     }
 }

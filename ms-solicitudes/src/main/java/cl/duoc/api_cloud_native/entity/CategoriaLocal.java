@@ -1,6 +1,7 @@
 package cl.duoc.api_cloud_native.entity;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 import java.time.LocalDateTime;
 
@@ -8,6 +9,7 @@ import java.time.LocalDateTime;
  * Copia local (en RDS Solicitudes) de una categoria creada en Catalogo.
  * La clave es el id ORIGINAL de Catalogo: no se autogenera.
  */
+@Getter
 @Entity
 @Table(name = "categoria_local")
 public class CategoriaLocal {
@@ -40,9 +42,4 @@ public class CategoriaLocal {
         this.fechaRecepcion = fechaRecepcion;
     }
 
-    public Long getCategoriaId() { return categoriaId; }
-    public String getNombre() { return nombre; }
-    public String getEventId() { return eventId; }
-    public LocalDateTime getFechaEvento() { return fechaEvento; }
-    public LocalDateTime getFechaRecepcion() { return fechaRecepcion; }
 }

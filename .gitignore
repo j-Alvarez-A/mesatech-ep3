@@ -8,3 +8,9 @@ target/
 node_modules/
 build/
 .idea/
+
+# EP3: logs y archivos de ejecucion
+logs/
+*.jsonl
+!docs/*.jsonl
+lote-ids.txt

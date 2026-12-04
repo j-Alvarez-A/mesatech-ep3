@@ -1,0 +1,8 @@
+{
+  "eventId": "8d2b3e4f-5c6d-4e7f-a01b-2c3d4e5f6a02",
+  "tipoEvento": "PRIORIDAD_RENOMBRADA",
+  "prioridadId": 9001,
+  "fechaEvento": "2026-12-02T15:10:00Z",
+  "nombreAnterior": "MEDIA",
+  "nombreNuevo": "Media 2"
+}

@@ -52,6 +52,9 @@ public class SecurityConfig {
 
                 // Catalogo
                 .requestMatchers(HttpMethod.POST, "/api/catalogo").hasAuthority(ADMIN)
+                // EP3: renombrar prioridad y ver su revision
+                .requestMatchers(HttpMethod.PUT, "/api/catalogo/*/nombre").hasAuthority(ADMIN)
+                .requestMatchers(HttpMethod.GET, "/api/catalogo/*/revisiones").hasAuthority(ADMIN)
                 .requestMatchers(HttpMethod.GET, "/api/catalogo", "/api/v2/catalogo").authenticated()
 
                 // Copia local de categorias en Solicitudes (EP2)
@@ -62,6 +65,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/solicitudes/mias").hasAnyAuthority(CLIENTE, ADMIN)
                 .requestMatchers(HttpMethod.GET, "/api/solicitudes").hasAnyAuthority(OPERADOR, ADMIN)
                 .requestMatchers(HttpMethod.PUT, "/api/solicitudes/*/estado").hasAnyAuthority(OPERADOR, ADMIN)
+                .requestMatchers(HttpMethod.GET, "/api/solicitudes/*/seguimiento").hasAnyAuthority(OPERADOR, ADMIN)
 
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated()

@@ -69,6 +69,25 @@ public class BFFController {
         });
     }
 
+    // 3b. EP3: renombrar una prioridad (solo ADMINISTRADOR). Catalogo guarda y publica PRIORIDAD_RENOMBRADA.
+    @PutMapping("/catalogo/{id}/nombre")
+    public ResponseEntity<?> renombrarPrioridad(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return llamar(() -> {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            ResponseEntity<Object> r = restTemplate.exchange(CATALOG_URL + "/" + id + "/nombre",
+                    HttpMethod.PUT, new HttpEntity<>(body, headers), Object.class);
+            return ResponseEntity.status(r.getStatusCode()).body(r.getBody());
+        });
+    }
+
+    // 3c. EP3: resultado de la regla de revision de una prioridad (solo ADMINISTRADOR)
+    @GetMapping("/catalogo/{id}/revisiones")
+    public ResponseEntity<?> revisionesPrioridad(@PathVariable Long id) {
+        return llamar(() -> ResponseEntity.ok(
+                restTemplate.getForObject(CATALOG_URL + "/" + id + "/revisiones", Object.class)));
+    }
+
     // 4. Categorias disponibles en Solicitudes (copia local recibida por RabbitMQ) - EP2
     @GetMapping("/categorias-locales")
     public ResponseEntity<?> categoriasLocales() {
@@ -113,6 +132,13 @@ public class BFFController {
                     HttpMethod.PUT, new HttpEntity<>(body, headers), Object.class);
             return ResponseEntity.status(r.getStatusCode()).body(r.getBody());
         });
+    }
+
+    // 9. EP3: atencion (PREFERENTE/NORMAL) e historial de estados de una solicitud (Operador y Administrador)
+    @GetMapping("/solicitudes/{id}/seguimiento")
+    public ResponseEntity<?> seguimientoSolicitud(@PathVariable Long id) {
+        return llamar(() -> ResponseEntity.ok(
+                restTemplate.getForObject(ORDERS_URL + "/" + id + "/seguimiento", Object.class)));
     }
 
     /* ---------- utilidades ---------- */
